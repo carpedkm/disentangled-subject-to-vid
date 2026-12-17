@@ -54,14 +54,13 @@ class LauncherTest(unittest.TestCase):
                     self.assertFalse(dry)
                     self.assertTrue(Path(cmd[1]).is_file())
                     self.assertIn(self.checkpoint, cmd)
-                    if model == "wan22":
+                    if model in ("wan21", "wan22"):
                         manifest = cmd[cmd.index("--manifest_json") + 1]
                         (sample,) = json.loads(manifest.read_text())
                         self.assertEqual(sample["output_name"], self.output.name)
                         self.assertEqual(sample["image_path"], str(self.image))
                         self.assertEqual(sample["prompt"], self.args[5])
-                        self.assertEqual(cmd[cmd.index("--image_cfg_scale") + 1], "2.5")
-                        self.assertIn("--phantom_cfg", cmd)
+                        self.assertEqual(cmd[cmd.index("--preset") + 1], model)
                     else:
                         self.assertIn(self.image, cmd)
                         self.assertIn(self.output, cmd)
@@ -71,6 +70,25 @@ class LauncherTest(unittest.TestCase):
                 s2v.main(["infer", "--model", model, *self.args])
                 launch.assert_called_once()
                 self.output.unlink()
+
+    def test_wan_presets(self):
+        from backends.wan.scripts import infer
+
+        for model, height, width, image, text, vae, backbone in (
+            ("wan21", 480, 832, 1.0, 4.0, "Wan2.1_VAE.pth", "Wan-AI/Wan2.1-T2V-1.3B"),
+            ("wan22", 704, 1280, 2.5, 5.0, "Wan2.2_VAE.pth", "Wan-AI/Wan2.2-TI2V-5B"),
+        ):
+            args = ["infer", "--preset", model, "--lora_path", str(self.checkpoint)]
+            with self.subTest(model=model), patch.object(sys, "argv", args):
+                cfg = infer.parse_args()
+                self.assertTrue(cfg.phantom_cfg)
+                self.assertEqual((cfg.height, cfg.width, cfg.fps, cfg.num_frames), (height, width, 16, 81))
+                self.assertEqual((cfg.image_cfg_scale, cfg.text_cfg_scale), (image, text))
+                self.assertEqual(cfg.no_tiled, model == "wan21")
+                configs, tokenizer = infer.make_wan_model_configs(cfg, dict, True)
+                self.assertEqual(configs[0]["model_id"], backbone)
+                self.assertEqual(configs[2]["origin_file_pattern"], vae)
+                self.assertEqual(tokenizer["model_id"], "Wan-AI/Wan2.1-T2V-1.3B")
 
     def test_bundled_demos(self):
         folder = s2v.ROOT / "examples"
@@ -116,7 +134,7 @@ class LauncherTest(unittest.TestCase):
         metadata.write_text("{}")
         for model in s2v.ADAPTERS:
             with self.subTest(model=model), patch.object(s2v, "launch") as launch:
-                flag = "--num_epochs" if model == "wan22" else "--num_train_epochs"
+                flag = "--num_epochs" if model in ("wan21", "wan22") else "--num_train_epochs"
                 s2v.main(
                     [
                         "train",
@@ -139,7 +157,11 @@ class LauncherTest(unittest.TestCase):
                 )
                 cmd, dry, env = launch.call_args.args
                 self.assertTrue(cmd[1].is_file())
-                self.assertIn(model, cmd[1].parts)
+                if model == "cogvideox":
+                    self.assertIn(model, cmd[1].parts)
+                else:
+                    self.assertIn("wan", cmd[1].parts)
+                    self.assertEqual(env["WAN_MODEL"], model)
                 self.assertEqual(cmd[2:], [flag, "1"])
                 self.assertFalse(dry)
                 self.assertEqual(env["IMAGE_ROOT"], str(self.root))

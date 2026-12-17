@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run either subject-to-video backend without importing the other model."""
+"""Train or run a subject-to-video adapter."""
 
 from __future__ import annotations
 
@@ -16,11 +16,15 @@ import tempfile
 ROOT = Path(__file__).resolve().parent
 MODELS = ROOT / "backends"
 REPO = "carpedkm/disentangled-subject-to-vid"
-REVISION = "00e256be51a92613625a112240cf04b3968399a2"
+REVISION = "0928078d6079029a561164542e49be90fa4b1d88"
 ADAPTERS = {
     "cogvideox": (
         "cogvideox/checkpoint-4000/pytorch_lora_weights_transformer.safetensors",
         "5e5de6181f5f85b741dbfc9309f94ed690390d400f96c9d7337311e715969bed",
+    ),
+    "wan21": (
+        "wan21/adapter.safetensors",
+        "c861e323eb3953f0ec50fdc70a07ca9e49aadec411bc0ab7987d3fc42a4d6505",
     ),
     "wan22": (
         "wan22/step-5200.safetensors",
@@ -82,7 +86,7 @@ def infer(args):
         if output.exists() and not args.overwrite:
             raise FileExistsError(f"{output} already exists. Use --overwrite to replace it.")
     ckpt = adapter(args.model, args.checkpoint, args.dry_run)
-    backend = MODELS / args.model
+    backend = MODELS / ("cogvideox" if args.model == "cogvideox" else "wan")
     if args.model == "cogvideox":
         command = [
             sys.executable,
@@ -116,7 +120,9 @@ def infer(args):
                 print(json.dumps(sample, ensure_ascii=False))
             command = [
                 sys.executable,
-                backend / "scripts/wan22_fast_batch120_inference.py",
+                backend / "scripts/infer.py",
+                "--preset",
+                args.model,
                 "--manifest_json",
                 manifest,
                 "--output_dir",
@@ -131,19 +137,6 @@ def infer(args):
                 str(args.steps),
                 "--seed",
                 str(args.seed),
-                "--height",
-                "704",
-                "--width",
-                "1280",
-                "--num_frames",
-                "81",
-                "--fps",
-                "16",
-                "--phantom_cfg",
-                "--image_cfg_scale",
-                "2.5",
-                "--text_cfg_scale",
-                "5.0",
             ]
             if not args.base:
                 command.append("--allow_download")
@@ -161,10 +154,10 @@ def train(args):
         "VIDEO_ROOT": args.video_root,
         "VIDEO_METADATA": args.video_metadata,
     }
-    if args.model == "wan22" and args.video_embeddings:
+    if args.model in ("wan21", "wan22") and args.video_embeddings:
         inputs["PEXELS_PROMPT_PATH"] = args.video_embeddings
     elif args.video_embeddings is not None:
-        raise ValueError("--video-embeddings applies to wan22 only.")
+        raise ValueError("--video-embeddings applies to Wan only.")
     env = os.environ.copy()
     for key, value in inputs.items():
         path = value.expanduser().resolve()
@@ -172,10 +165,11 @@ def train(args):
             raise FileNotFoundError(f"Check {key} at {path}")
         env[key] = str(path)
     env["TRAIN_OUTPUT"] = str(args.output.expanduser().resolve())
-    if args.model == "wan22":
+    if args.model in ("wan21", "wan22"):
         if not args.video_embeddings:
             env.pop("PEXELS_PROMPT_PATH", None)
-        shell = MODELS / "wan22/scripts/train_wan22.sh"
+        shell = MODELS / "wan/scripts/train.sh"
+        env["WAN_MODEL"] = args.model
         env["MODEL_LOCAL_PATH"] = str(
             Path(args.base).expanduser().resolve() if args.base else ROOT / "models"
         )
@@ -185,7 +179,10 @@ def train(args):
             args.base or env.get("COG_BASE_MODEL") or "THUDM/CogVideoX-5b", args.dry_run
         )
     if args.dry_run:
-        print(shlex.join(f"{k}={env[k]}" for k in [*inputs, "TRAIN_OUTPUT"]))
+        keys = [*inputs, "TRAIN_OUTPUT"]
+        if args.model != "cogvideox":
+            keys.extend(["WAN_MODEL", "MODEL_LOCAL_PATH"])
+        print(shlex.join(f"{k}={env[k]}" for k in keys))
     extras = args.extra[1:] if args.extra[:1] == ["--"] else args.extra
     launch(["bash", shell, *extras], args.dry_run, env)
 

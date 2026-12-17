@@ -47,20 +47,21 @@ def parse_args() -> argparse.Namespace:
     visible_devices = [dev.strip() for dev in os.environ.get("CUDA_VISIBLE_DEVICES", "").split(",") if dev.strip()]
     default_gpus = ",".join(str(index) for index in range(len(visible_devices))) if visible_devices else "0,1,2,3"
 
+    preset = argparse.ArgumentParser(add_help=False)
+    preset.add_argument("--preset", choices=("wan21", "wan22"), default="wan22")
+    selected, _ = preset.parse_known_args()
+    wan21 = selected.preset == "wan21"
     parser = argparse.ArgumentParser(
-        description="Fast Wan2.2 TI2V batch inference: one pipeline load per GPU worker."
+        parents=[preset], description="Wan subject-to-video inference with one pipeline per GPU."
     )
     parser.add_argument(
         "--wan_repo_root",
         default=str(default_wan_repo_root),
     )
-    parser.add_argument("--model_id", default="Wan-AI/Wan2.2-TI2V-5B")
+    parser.add_argument("--model_id", default="Wan-AI/Wan2.1-T2V-1.3B" if wan21 else "Wan-AI/Wan2.2-TI2V-5B")
     parser.add_argument("--tokenizer_model_id", default="Wan-AI/Wan2.1-T2V-1.3B")
     parser.add_argument("--model_local_path", default=None)
-    parser.add_argument(
-        "--lora_path",
-        default=str(default_wan_repo_root / "checkpoints" / "step-5200.safetensors"),
-    )
+    parser.add_argument("--lora_path", required=True)
     parser.add_argument("--lora_alpha", type=float, default=1.0)
     parser.add_argument("--prompt_json", default=str(default_finetune_root / "zs_prompts.json"))
     parser.add_argument("--manifest_json", default=None)
@@ -68,7 +69,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--ref_suffix", default="-Picsart-AiImageEnhancer.png")
     parser.add_argument(
         "--output_dir",
-        default=str(default_wan_repo_root / "outputs" / "wan22"),
+        default=str(default_wan_repo_root / "outputs" / selected.preset),
     )
     parser.add_argument("--gpus", default=default_gpus)
     parser.add_argument("--num_prompts", type=int, default=4)
@@ -78,14 +79,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--dynamic_prompt_suffix", default=DEFAULT_DYNAMIC_PROMPT_SUFFIX)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--seed_mode", choices=["fixed", "increment"], default="fixed")
-    parser.add_argument("--height", type=int, default=704)
-    parser.add_argument("--width", type=int, default=1280)
+    parser.add_argument("--height", type=int, default=480 if wan21 else 704)
+    parser.add_argument("--width", type=int, default=832 if wan21 else 1280)
     parser.add_argument("--num_frames", type=int, default=81)
     parser.add_argument("--fps", type=int, default=16)
     parser.add_argument("--cfg_scale", type=float, default=5.0)
-    parser.add_argument("--phantom_cfg", action="store_true")
-    parser.add_argument("--image_cfg_scale", type=float, default=None)
-    parser.add_argument("--text_cfg_scale", type=float, default=None)
+    parser.add_argument("--phantom_cfg", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--image_cfg_scale", type=float, default=1.0 if wan21 else 2.5)
+    parser.add_argument("--text_cfg_scale", type=float, default=4.0 if wan21 else 5.0)
     parser.add_argument("--num_steps", type=int, default=50)
     parser.add_argument("--negative_prompt", default=DEFAULT_NEGATIVE_PROMPT)
     parser.add_argument("--overwrite", action="store_true")
@@ -97,13 +98,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--no_cache_prompt_embeds", action="store_true")
     parser.add_argument("--no_cache_ref_latents", action="store_true")
     parser.add_argument("--no_white_pad_refs", action="store_true")
-    parser.add_argument("--no_tiled", action="store_true")
+    parser.add_argument("--no_tiled", action="store_true", default=wan21)
+    parser.add_argument("--tiled", action="store_false", dest="no_tiled")
     parser.add_argument("--tile_size", default="30,52")
     parser.add_argument("--tile_stride", default="15,26")
     parser.add_argument("--codec", default="libx264")
-    parser.add_argument("--ffmpeg_preset", default="ultrafast")
-    parser.add_argument("--ffmpeg_crf", type=int, default=18)
-    parser.add_argument("--video_quality", type=int, default=None)
+    parser.add_argument("--ffmpeg_preset", default=None if wan21 else "ultrafast")
+    parser.add_argument("--ffmpeg_crf", type=int, default=None if wan21 else 18)
+    parser.add_argument("--video_quality", type=int, default=5 if wan21 else None)
     parser.add_argument("--show_denoise_progress", action="store_true")
     parser.add_argument("--empty_cache_each_item", action="store_true")
     return parser.parse_args()
@@ -468,6 +470,7 @@ def build_pipeline(args: argparse.Namespace, device: str) -> Any:
     )
     if pipe.text_encoder is None:
         raise RuntimeError("Wan text encoder failed to load; check model_local_path and tokenizer_model_id.")
+    pipe.eval()
     pipe.load_lora(pipe.dit, args.lora_path, alpha=args.lora_alpha)
     if args.disable_vram_management:
         pipe.to(device)
@@ -502,7 +505,7 @@ def make_wan_model_configs(
         ),
         model_config_cls(
             model_id=args.model_id,
-            origin_file_pattern="Wan2.2_VAE.pth",
+            origin_file_pattern="Wan2.1_VAE.pth" if args.preset == "wan21" else "Wan2.2_VAE.pth",
             offload_device="cpu",
             **common,
         ),
@@ -606,10 +609,14 @@ def worker_main(worker_id: int, gpu_id: str, items: List[InferenceItem], args_di
             item.tag,
             item.seed,
         )
+        # Wan2.1 appends a reference latent. Wan2.2 conditions its native first frame.
+        reference = ref_cache.input_arg(item.image_path)
+        append_reference = args.preset == "wan21" and not args.no_cache_ref_latents
         with torch.inference_mode():
             video = pipe(
                 prompt=prompt_cache.prompt_arg(item.prompt),
-                input_image=ref_cache.input_arg(item.image_path),
+                input_image=None if append_reference else reference,
+                precomputed_y=reference if append_reference else None,
                 negative_prompt=prompt_cache.negative_arg(),
                 seed=item.seed,
                 num_frames=args.num_frames,

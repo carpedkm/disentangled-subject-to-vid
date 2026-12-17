@@ -13,7 +13,7 @@ import s2v
 
 class ModelTests(unittest.TestCase):
     def setUp(self):
-        paths = [str(s2v.MODELS / model) for model in s2v.ADAPTERS]
+        paths = [str(s2v.MODELS / model) for model in ("cogvideox", "wan")]
         self.enterContext(patch.object(sys, "path", paths + sys.path))
 
     def test_sampler_epoch_ends(self):
@@ -131,6 +131,27 @@ class ModelTests(unittest.TestCase):
                 self.assertTrue(
                     any(p.grad is not None for name, p in model.named_parameters() if "lora_" in name)
                 )
+
+    def test_wan21_reference_and_backward(self):
+        import torch
+        from diffsynth.models.wan_video_dit import WanModel
+        from diffsynth.pipelines.wan_video import model_fn_wan_video
+
+        model = WanModel(
+            has_image_input=False, patch_size=[1, 2, 2], in_dim=16, dim=64, ffn_dim=128,
+            freq_dim=16, text_dim=32, out_dim=16, num_heads=2, num_layers=1, eps=1e-6,
+            require_clip_embedding=False, require_vae_embedding=True,
+        )
+        x = torch.randn(1, 16, 2, 8, 8)
+        y = torch.randn(1, 16, 1, 8, 8, requires_grad=True)
+        z = model_fn_wan_video(
+            None, model, latents=x, timestep=torch.tensor([10.0]),
+            context=torch.randn(1, 8, 32), y=y,
+        )
+        self.assertEqual(z.shape, x.shape)
+        z.square().mean().backward()
+        self.assertTrue(torch.isfinite(y.grad).all())
+        self.assertGreater(y.grad.abs().sum().item(), 0)
 
     def test_wan22_inference_and_backward(self):
         import torch

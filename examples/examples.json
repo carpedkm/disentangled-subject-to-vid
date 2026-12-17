@@ -1,10 +1,4 @@
 {
-  "pig-surf": {
-    "model": "cogvideox",
-    "image": "inputs/stmv_pig.png",
-    "prompt": "A pig surfing on a blue wave.",
-    "seed": 2025
-  },
   "hawaiian-shirt": {
     "model": "wan22",
     "image": "inputs/dr_shirts.png",
@@ -16,6 +10,18 @@
     "image": "inputs/streamer.jpg",
     "prompt": "The video features a young man who appears to be a content creator or streamer. he is wearing a green sleeveless top and red headphones. The background is illuminated with vibrant neon lights, predominantly in shades of purple and blue, creating a lively and energetic atmosphere. The man is seated in front of a microphone, suggesting he is recording a podcast, streaming a live broadcast, or engaging in some form of online communication. The setting appears to be a well-lit room with a curtain and a lamp visible in the background, adding to the cozy and inviting ambiance. The man's expression and body language indicate he is actively speaking or singing into the microphone, possibly sharing his thoughts, stories, or performing music. The overall scene conveys a sense of engagement and interaction, likely aimed at an audience who is tuned in to his content.",
     "seed": 42
+  },
+  "fox-moon": {
+    "model": "wan21",
+    "image": "inputs/fox.png",
+    "prompt": "A fox sneaks through a moonlit meadow, its fur glowing under the soft silver light of the full moon.",
+    "seed": 42
+  },
+  "pig-surf": {
+    "model": "cogvideox",
+    "image": "inputs/stmv_pig.png",
+    "prompt": "A pig surfing on a blue wave.",
+    "seed": 2025
   },
   "pig-meadow": {
     "model": "wan22",
