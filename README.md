@@ -1,12 +1,12 @@
 # Learning Zero-Shot Subject-Driven Video Generation Using 1% Compute
 
-**ECCV 2026** · [Paper](https://arxiv.org/abs/2504.17816) · [Project page](https://carpedkm.github.io/projects/disentangled_sub/) · [Video gallery](https://carpedkm.github.io/projects/disentangled_sub/gallery.html) · [Hugging Face weights](https://huggingface.co/carpedkm/disentangled-subject-to-vid)
+**ECCV 2026** · [Paper](https://arxiv.org/abs/2504.17816) · [Project page](https://carpedkm.github.io/projects/disentangled_sub/) · [Hugging Face weights](https://huggingface.co/carpedkm/disentangled-subject-to-vid)
+
+[Run a demo](#run-a-demo) · [Train a LoRA](#train-a-lora) · [Download data](https://huggingface.co/datasets/carpedkm/disentangled-s2v-training-data)
 
 Daneul Kim, Jingxu Zhang, Wonjoon Jin, Sunghyun Cho, Qi Dai, Jaesik Park, Chong Luo
 
 Give the model a subject image and describe a new scene. The model learns identity from paired images and motion from a separate set of videos. At inference time, one reference image is enough to introduce a new subject.
-
-[![Examples of subject-driven video generation](assets/s2v_teaser.gif)](https://carpedkm.github.io/projects/disentangled_sub/)
 
 ## Choose a model
 
@@ -14,12 +14,12 @@ Both backbones support inference and joint LoRA training through [`s2v.py`](s2v.
 
 | `--model` | Base model | Public adapter | Output | Guidance |
 | --- | --- | --- | --- | --- |
-| `cogvideox` | [CogVideoX-5B](https://huggingface.co/THUDM/CogVideoX-5b) | [Step 4000, rank 128](https://huggingface.co/carpedkm/disentangled-subject-to-vid/blob/main/cogvideox/checkpoint-4000/pytorch_lora_weights_transformer.safetensors) | 720 × 480, 49 frames at 8 fps | CFG 6.0 |
-| `wan22` | [Wan2.2-TI2V-5B](https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B) | [Step 5200, rank 32](https://huggingface.co/carpedkm/disentangled-subject-to-vid/blob/main/wan22/step-5200.safetensors) | 1280 × 704, 81 frames at 16 fps | Image 2.5, text 5.0 |
+| `cogvideox` | [CogVideoX-5B](https://huggingface.co/THUDM/CogVideoX-5b) | [LoRA · rank 128](https://huggingface.co/carpedkm/disentangled-subject-to-vid/blob/main/cogvideox/checkpoint-4000/pytorch_lora_weights_transformer.safetensors) | 720 × 480, 49 frames at 8 fps | CFG 6.0 |
+| `wan22` | [Wan2.2-TI2V-5B](https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B) | [LoRA · rank 32](https://huggingface.co/carpedkm/disentangled-subject-to-vid/blob/main/wan22/step-5200.safetensors) | 1280 × 704, 81 frames at 16 fps | Image 2.5, text 5.0 |
 
 ## Wan2.2 inference update
 
-The public **Wan2.2-TI2V-5B** preset uses the step 5200 adapter with Phantom-style classifier-free guidance (CFG). It controls the reference image and text separately, with scales of **2.5** and **5.0** respectively.
+The public **Wan2.2-TI2V-5B** preset uses Phantom-style classifier-free guidance (CFG). It controls the reference image and text separately, with scales of **2.5** and **5.0** respectively.
 
 | Wan2.2-5B inference | OpenS2V-Eval v1.1 Single-Domain total ↑ | Change |
 | --- | ---: | ---: |
@@ -44,6 +44,27 @@ bash installer.sh
 
 The installer selects PyTorch 2.7.1 with CUDA 12.6 and installs the local [Diffusers fork](diffusers/). If you already have a compatible PyTorch and torchvision pair, run `INSTALL_TORCH=0 bash installer.sh`. Keep the local fork active for CogVideoX.
 
+## Run a demo
+
+Try a reference image and prompt from our project demos. This command downloads the matching adapter and writes the video to `outputs/pig-surf.mp4`.
+
+```bash
+python s2v.py demo pig-surf
+```
+
+Each example uses a bundled reference image and the original prompt and seed from a project demo or evaluation. Click a reference image to open the full-size input.
+
+| Reference | Model, prompt and command |
+| :---: | --- |
+| [<img src="examples/inputs/stmv_pig.png" width="144" alt="Pig reference">](examples/inputs/stmv_pig.png) | **CogVideoX-5B** · Seed 2025<br>A pig surfing on a blue wave.<br><br>`python s2v.py demo pig-surf` |
+| [<img src="examples/inputs/dr_shirts.png" width="144" alt="Hawaiian shirt reference">](examples/inputs/dr_shirts.png) | **Wan2.2-TI2V-5B** · Seed 42<br>A street musician, wearing a Hawaiian shirt, strums a ukulele on a busy boardwalk, filling the air with cheerful island tunes.<br><br>`python s2v.py demo hawaiian-shirt` |
+| [<img src="examples/inputs/streamer.jpg" width="144" alt="Portrait reference">](examples/inputs/streamer.jpg) | **Wan2.2-TI2V-5B** · Seed 42<br><details><summary>A streamer wearing red headphones speaks into a microphone in a neon-lit room. Full prompt</summary>The video features a young man who appears to be a content creator or streamer. he is wearing a green sleeveless top and red headphones. The background is illuminated with vibrant neon lights, predominantly in shades of purple and blue, creating a lively and energetic atmosphere. The man is seated in front of a microphone, suggesting he is recording a podcast, streaming a live broadcast, or engaging in some form of online communication. The setting appears to be a well-lit room with a curtain and a lamp visible in the background, adding to the cozy and inviting ambiance. The man's expression and body language indicate he is actively speaking or singing into the microphone, possibly sharing his thoughts, stories, or performing music. The overall scene conveys a sense of engagement and interaction, likely aimed at an audience who is tuned in to his content.</details><code>python s2v.py demo headphones</code> |
+| [<img src="examples/inputs/stmv_pig.png" width="144" alt="Pig reference">](examples/inputs/stmv_pig.png) | **Wan2.2-TI2V-5B** · Seed 42<br>A pig eagerly chases a butterfly across a meadow, its ears flopping with each step.<br><br>`python s2v.py demo pig-meadow` |
+| [<img src="examples/inputs/dr_dog.png" width="144" alt="Dog reference">](examples/inputs/dr_dog.png) | **Wan2.2-TI2V-5B** · Seed 42<br>A dog races through the waves on the beach, splashing water with every excited step.<br><br>`python s2v.py demo dog-beach` |
+| [<img src="examples/inputs/chosen_bluecar.png" width="144" alt="Blue car reference">](examples/inputs/chosen_bluecar.png) | **Wan2.2-TI2V-5B** · Seed 2029<br>A blue car skids through a snowy mountain pass, kicking up powder as it drifts around icy turns.<br><br>`python s2v.py demo car-snow` |
+
+The [example settings](examples/examples.json) include the input paths, prompts, models, and seeds. Use `--output` to choose a filename or `--dry-run` to inspect the command before loading the model.
+
 ## Generate a video
 
 Put a reference photo at `subject.png`. Choose one command and describe the subject, action, and scene in plain text. The pipeline adds its own subject token.
@@ -67,7 +88,60 @@ For a batch of OpenS2V single-domain examples, first download the Wan adapter an
 
 ## Train a LoRA
 
-Prepare paired images showing the same subject in two contexts. Use a separate collection of captioned videos. The training data is not bundled. Both recipes decode files on the fly and use the following layout.
+### Start from the public training data
+
+Run this block on a Linux machine with Python 3.11 and four BF16-capable NVIDIA GPUs. Choose one backbone by setting `MODEL`. All data downloads are public.
+
+```bash
+git clone https://github.com/carpedkm/disentangled-subject-to-vid.git
+cd disentangled-subject-to-vid
+python3.11 -m venv .venv
+source .venv/bin/activate
+bash installer.sh
+
+MODEL=wan22  # or cogvideox
+export DATA_DIR="$PWD/data"
+export RUN_DIR="$PWD/outputs/train-$MODEL"
+bash scripts/train.sh "$MODEL"
+```
+
+If you already completed [installation](#install), run `bash scripts/train.sh wan22` or `bash scripts/train.sh cogvideox` from the repository root. The [launcher](scripts/train.sh) prepares the data, builds matching caption files and starts Accelerate. It reuses the same data for both models.
+
+**Storage** — The download is about 1.07 TB. Use a volume with roughly 2 TB free for the data, extraction workspace and model files. Change `DATA_DIR` before running the command if necessary. To inspect the plan without downloading anything, run `bash scripts/train.sh wan22 --dry-run`.
+
+| Public data | Files | Used for |
+| --- | --- | --- |
+| [Omini 200K left](https://huggingface.co/datasets/carpedkm/omini1280left/tree/main/chunks) · [right](https://huggingface.co/datasets/carpedkm/omini1280right/tree/main/chunks) | 99 + 74 parts | Paired 1280-pixel images of the same subject |
+| [Pexels 4K](https://huggingface.co/datasets/carpedkm/pexels4000vid) | 4,000 videos | Motion |
+| [Training captions](https://huggingface.co/datasets/carpedkm/disentangled-s2v-training-data) | Omini and Pexels JSONL | Captions and filename matching for both backbones |
+
+[Data preparation](scripts/prepare_data.py) verifies SHA-256 against a [pinned manifest](scripts/training_data.json), reads the split Zstandard archives in order, and removes each downloaded archive after extraction. Rerun the same command after an interruption. Use `python scripts/prepare_data.py --output ./data` for preparation only, or add `--keep-archives` to retain the compressed files.
+
+The loaders use matching left and right images with captions. The caption index excludes 60 Omini records and one Pexels video with blank captions, leaving 3,999 captioned videos. Both recipes encode captions during training.
+
+### Hardware and settings
+
+Use a fresh `RUN_DIR` for a new experiment. Wan loads the latest adapter when it finds existing checkpoints in that directory. W&B defaults to offline mode. For a single GPU, select the single-process configuration and smaller batches after installation.
+
+```bash
+export CUDA_VISIBLE_DEVICES=0
+export S2V_ACCELERATE_CONFIG="$PWD/backends/single_gpu.yaml"
+bash scripts/train.sh wan22 --batch_size 1 --video_batch_size 1
+# For CogVideoX, use the following command instead.
+# bash scripts/train.sh cogvideox --train_batch_size 1 --video_batch_size 1
+```
+
+| Recipe | Image / video batch | Video batch probability | Learning rate | Adapter checkpoints |
+| --- | --- | --- | --- | --- |
+| [CogVideoX](backends/cogvideox/train.sh) | 32 / 4 | 0.2 | 5e-5 | Every 50 steps, `checkpoint-*/pytorch_lora_weights_transformer.safetensors` |
+| [Wan2.2](backends/wan22/scripts/train_wan22.sh) | 56 / 4 | 0.2 | 1e-4 | Every 100 steps, `step-*.safetensors` |
+
+For multi-GPU settings, edit the [CogVideoX](backends/cogvideox/accelerate_config.yaml) or [Wan](backends/wan22/accelerate_config.yaml) Accelerate config.
+
+<details>
+<summary>Use your own images and videos</summary>
+
+Prepare paired images showing the same subject in two contexts. Use a separate collection of captioned videos. Both recipes decode files on the fly and use the following layout.
 
 ```text
 data/
@@ -101,26 +175,9 @@ python s2v.py train --model "$MODEL" \
   --output "outputs/train-$MODEL"
 ```
 
-| Recipe | Image / video batch | Video batch probability | Learning rate | Adapter checkpoints |
-| --- | --- | --- | --- | --- |
-| [CogVideoX](backends/cogvideox/train.sh) | 32 / 4 | 0.2 | 5e-5 | Every 50 steps, `checkpoint-*/pytorch_lora_weights_transformer.safetensors` |
-| [Wan2.2](backends/wan22/scripts/train_wan22.sh) | 56 / 4 | 0.2 | 1e-4 | Every 100 steps, `step-*.safetensors` |
+With `s2v.py train`, pass trainer options after `--`, for example `-- --train_batch_size 4 --video_batch_size 1` for CogVideoX or `-- --batch_size 4 --video_batch_size 1` for Wan. Wan can also use `--video-embeddings DIR` before the separator. Each `DIR/clip01.pt` should contain a `prompt_emb` tensor of shape `(1, 512, 4096)`. Without this option it encodes the captions during training.
 
-The launchers use Accelerate with four GPUs by default. For a single GPU, set `export S2V_ACCELERATE_CONFIG="$PWD/backends/single_gpu.yaml"` in the repository root and reduce both batch sizes. For other configurations, adjust `num_processes` and `distributed_type` in the [CogVideoX](backends/cogvideox/accelerate_config.yaml) or [Wan](backends/wan22/accelerate_config.yaml) configuration for your hardware. Use a fresh Wan output directory to avoid automatically loading the latest step. W&B defaults to offline mode.
-
-Pass trainer options after `--`, for example `-- --train_batch_size 4 --video_batch_size 1` for CogVideoX or `-- --batch_size 4 --video_batch_size 1` for Wan. Wan can also use `--video-embeddings DIR` before the separator. Each `DIR/clip01.pt` should contain a `prompt_emb` tensor of shape `(1, 512, 4096)`. Without this option it encodes the captions during training.
-
-## Checks and earlier releases
-
-We tested both public adapters on A100 GPUs with two sampling steps and checked the decoded frame counts, resolution, and frame rate. Short, single-GPU training runs on synthetic data also produced adapters matching all 676 CogVideoX and 600 Wan tensor names and shapes. These checks exercise the code paths. They do not measure video quality or reproduce the full training runs.
-
-Append `--dry-run` to a launcher command to inspect it without downloading weights or using a GPU. After installation, run `python -m unittest discover -s tests -v` for offline launcher, dataset, and small-model forward and backward tests.
-
-The [v1 inference code](src/inference.py) uses the [original checkpoint](https://drive.google.com/file/d/190lmjS_tPmutSruDmgGthyg_N5wRF3Nl/view?usp=sharing). Extract it and supply a 720 × 480 reference image.
-
-```bash
-bash s2v_inference_demo.sh subject.png ./disentangled_s2v_ckpt "A toy car driving along the coast" ./outputs/v1
-```
+</details>
 
 ## Acknowledgements
 

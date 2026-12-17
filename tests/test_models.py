@@ -40,6 +40,8 @@ class ModelTests(unittest.TestCase):
                 folder = root / (side + "_images_1280")
                 folder.mkdir()
                 Image.new("RGB", (800, 600), "red").save(folder / (side + "_1.png"))
+                # A pair with no caption in the index must not enter either sampler.
+                Image.new("RGB", (64, 64)).save(folder / (side + "_2.png"))
             meta = root / "pairs.json"
             meta.write_text(json.dumps({"1": {"description_0": "left view", "description_1": "right view"}}))
             cog = ImageDataset(
@@ -50,6 +52,7 @@ class ModelTests(unittest.TestCase):
                 omini200k_fixed=True,
                 add_special=True,
             )
+            self.assertEqual(len(cog), 1)
             self.assertEqual(cog[0]["instance_prompt"], "<cls> right view")
             args = SimpleNamespace(
                 dataset_base_path=tmp,
@@ -63,6 +66,7 @@ class ModelTests(unittest.TestCase):
                 width=1280,
             )
             wan = CustomImageDataset(args)
+            self.assertEqual(len(wan), 1)
             self.assertEqual(wan[0]["prompt"], "right view")
             self.assertEqual(wan[0]["reference_image"].size, (1280, 704))
 

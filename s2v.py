@@ -190,24 +190,48 @@ def train(args):
     launch(["bash", shell, *extras], args.dry_run, env)
 
 
+def demo(args):
+    """Run a named project example using the normal inference path."""
+    folder = ROOT / "examples"
+    examples = json.loads((folder / "examples.json").read_text(encoding="utf-8"))
+    if args.name not in examples:
+        raise ValueError(f"Unknown example {args.name!r}. Choose from {', '.join(examples)}.")
+    example = examples[args.name]
+    args.model = example["model"]
+    args.image = folder / example["image"]
+    args.prompt = example["prompt"]
+    if args.seed is None:
+        args.seed = example["seed"]
+    if args.output is None:
+        args.output = ROOT / "outputs" / f"{args.name}.mp4"
+    infer(args)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
-    for action in ("infer", "train", "download"):
+    for action in ("demo", "infer", "train", "download"):
         sub = commands.add_parser(action)
-        sub.add_argument("--model", choices=ADAPTERS, required=True)
+        if action == "demo":
+            sub.add_argument("name", help="Example name from examples/examples.json")
+        else:
+            sub.add_argument("--model", choices=ADAPTERS, required=True)
         sub.add_argument("--dry-run", action="store_true", help="Show the plan without downloads or GPU work")
         if action == "download":
             continue
         sub.add_argument("--base", help="CogVideoX model ID/path or populated Wan model cache root")
         sub.add_argument(
-            "--output", required=True, type=Path, help="MP4 path for inference, run directory for training"
+            "--output",
+            required=action != "demo",
+            type=Path,
+            help="MP4 path for inference, run directory for training",
         )
-        if action == "infer":
-            sub.add_argument("--image", required=True, type=Path)
-            sub.add_argument("--prompt", required=True)
+        if action in ("infer", "demo"):
+            if action == "infer":
+                sub.add_argument("--image", required=True, type=Path)
+                sub.add_argument("--prompt", required=True)
             sub.add_argument("--checkpoint", type=Path, help="Use a local LoRA safetensors file instead")
-            sub.add_argument("--seed", type=int, default=42)
+            sub.add_argument("--seed", type=int, default=42 if action == "infer" else None)
             sub.add_argument("--steps", type=int, default=50)
             sub.add_argument("--overwrite", action="store_true")
         else:
@@ -223,6 +247,8 @@ def main(argv=None):
     try:
         if args.action == "download":
             print(adapter(args.model, None, args.dry_run))
+        elif args.action == "demo":
+            demo(args)
         elif args.action == "infer":
             infer(args)
         else:

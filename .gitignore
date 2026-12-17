@@ -95,3 +95,5 @@ video_edit.py
 /backends/*/outputs/
 *.egg-info/
 *.py[cod]
+/data/
+/.s2v-downloads/

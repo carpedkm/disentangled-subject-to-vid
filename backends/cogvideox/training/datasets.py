@@ -821,8 +821,13 @@ class ImageDataset(Dataset):
 
         left_ids = image_ids(self.instance_left_pixel_root, "left")
         right_ids = image_ids(self.instance_right_pixel_root, "right")
-        if not set(left_ids).intersection(right_ids):
-            raise ValueError("No matching left_<id>.png and right_<id>.png pairs found.")
+        self.anno_path = anno_path
+        with open(self.anno_path, encoding="utf-8") as f:
+            metadata = json.load(f)
+        paired = sorted(i for i in set(left_ids).intersection(right_ids) if str(i) in metadata)
+        if not paired:
+            raise ValueError("No captioned left_<id>.png and right_<id>.png pairs found.")
+        left_ids, right_ids = paired, paired.copy()
 
         if self.add_new_split is True:
             additional_left_ids = os.listdir(self.instance_left_pixel_root_additional)
@@ -958,20 +963,8 @@ class ImageDataset(Dataset):
                         self.instance_right_latent_root, f"right_{id}_vae_latents.npy"
                     )
 
-        # self.anno_path = os.path.join(str(self.instance_data_root), 'metadata')
-        self.anno_path = anno_path
         self.instance_prompts_0 = {}
         self.instance_prompts_1 = {}
-
-        print("LOADING METADATA")
-        # for id in tqdm(self.ids):
-        #     meta_path = os.path.join(self.anno_path, f'meta_{id}.json')
-        #     with open(meta_path, 'r') as f:
-        #         meta = json.load(f)
-        #     self.instance_prompts_0[id] = self.prefix + meta['description_0']
-        #     self.instance_prompts_1[id] = self.prefix + meta['description_1']
-        with open(self.anno_path, "r") as f:
-            metadata = json.load(f)
         for id in tqdm(self.ids):
             meta = metadata[str(id)]
             if add_special:

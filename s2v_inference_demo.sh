@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Original v1 pipeline. For the current models use s2v.py.
+# Run a bundled example. The same command is available as python s2v.py demo NAME.
 set -euo pipefail
-exec python "$(dirname "$0")/src/inference.py" \
-  --ref_img_path "${1:?Pass a 720x480 reference image}" \
-  --checkpoint_path "${2:?Pass an extracted v1 checkpoint directory}" \
-  --prompt "<cls> ${3:?Pass a text prompt}" \
-  --output_dir "${4:-./test_output}"
+cd "$(dirname "$0")"
+if [[ $# == 0 ]]; then
+  set -- pig-surf
+fi
+exec python s2v.py demo "$@"

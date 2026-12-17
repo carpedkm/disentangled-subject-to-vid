@@ -72,6 +72,35 @@ class LauncherTest(unittest.TestCase):
                 launch.assert_called_once()
                 self.output.unlink()
 
+    def test_bundled_demos(self):
+        folder = s2v.ROOT / "examples"
+        examples = json.loads((folder / "examples.json").read_text())
+        self.assertEqual({row["model"] for row in examples.values()}, set(s2v.ADAPTERS))
+        for name, row in examples.items():
+            with self.subTest(example=name), patch.object(s2v, "infer") as run:
+                s2v.main(["demo", name])
+                args = run.call_args.args[0]
+                self.assertEqual(args.model, row["model"])
+                self.assertEqual(args.prompt, row["prompt"])
+                self.assertEqual(args.seed, row["seed"])
+                self.assertEqual(args.steps, 50)
+                self.assertEqual(args.image, folder / row["image"])
+                self.assertTrue(args.image.is_file())
+                self.assertEqual(args.output, s2v.ROOT / "outputs" / f"{name}.mp4")
+                with contextlib.redirect_stdout(io.StringIO()):
+                    s2v.main(["demo", name, "--seed", "0", "--output", str(self.output)])
+                self.assertEqual(run.call_args.args[0].seed, 0)
+                self.assertEqual(run.call_args.args[0].output, self.output)
+
+    def test_demo_typo(self):
+        with (
+            contextlib.redirect_stderr(io.StringIO()),
+            self.assertRaises(SystemExit),
+            patch.object(s2v, "adapter") as load,
+        ):
+            s2v.main(["demo", "missing-example"])
+        load.assert_not_called()
+
     def test_prevent_overwrite(self):
         self.output.touch()
         with (

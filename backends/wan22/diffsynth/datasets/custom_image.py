@@ -61,8 +61,14 @@ class CustomImageDataset(torch.utils.data.Dataset):
         else:
             self.image_path0 = os.path.join(self.base_path, "left_images_1280")
             self.image_path1 = os.path.join(self.base_path, "right_images_1280")
-            ids = sorted(name[5:-4] for name in os.listdir(self.image_path0)
-                         if name.startswith("left_") and name.endswith(".png"))
+            right_files = set(os.listdir(self.image_path1))
+            ids = sorted(
+                name[5:-4] for name in os.listdir(self.image_path0)
+                if name.startswith("left_") and name.endswith(".png")
+                and "right_" + name[5:] in right_files
+            )
+        if self.metadata is not None:
+            ids = [key for key in ids if key in self.metadata]
         self.video_ids = ids[:self.subset_count] if self.subset_count > 0 else ids
         if not self.video_ids:
             raise ValueError("No image pairs found. Check the image root and filename layout.")
