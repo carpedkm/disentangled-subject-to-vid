@@ -17,6 +17,19 @@ Both backbones support inference and joint LoRA training through [`s2v.py`](s2v.
 | `cogvideox` | [CogVideoX-5B](https://huggingface.co/THUDM/CogVideoX-5b) | [Step 4000, rank 128](https://huggingface.co/carpedkm/disentangled-subject-to-vid/blob/main/cogvideox/checkpoint-4000/pytorch_lora_weights_transformer.safetensors) | 720 × 480, 49 frames at 8 fps | CFG 6.0 |
 | `wan22` | [Wan2.2-TI2V-5B](https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B) | [Step 5200, rank 32](https://huggingface.co/carpedkm/disentangled-subject-to-vid/blob/main/wan22/step-5200.safetensors) | 1280 × 704, 81 frames at 16 fps | Image 2.5, text 5.0 |
 
+## Wan2.2 inference update
+
+The public **Wan2.2-TI2V-5B** preset uses the step 5200 adapter with Phantom-style classifier-free guidance (CFG). It controls the reference image and text separately, with scales of **2.5** and **5.0** respectively.
+
+| Wan2.2-5B inference | OpenS2V-Eval v1.1 Single-Domain total ↑ | Change |
+| --- | ---: | ---: |
+| [ECCV 2026 paper](https://carpedkm.github.io/projects/disentangled_sub/quantitative.html#opens2v) | 56.8 | — |
+| **Improved release · separate image and text CFG** | **59.2** | **+2.4 points** |
+
+The paper reports 56.84. On the 90-video evaluation, the improved preset scored 59.22 using either NaturalScore trial 2 or 3. With all three NaturalScore trials averaged, the total was 59.15. All other metric inputs were held fixed across these recalculations.
+
+The [guidance implementation](backends/wan22/diffsynth/pipelines/wan_video.py#L536-L572) combines predictions with no reference, the reference alone, and both reference and prompt. The [evaluation launcher](backends/wan22/scripts/run_opens2v.sh) uses the same settings as the released preset.
+
 ## Install
 
 Use Linux x86-64, Python 3.11, and an NVIDIA GPU with BF16 support. Start in a fresh environment.
