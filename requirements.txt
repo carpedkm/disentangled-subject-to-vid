@@ -1,0 +1,23 @@
+# Install torch and torchvision with installer.sh or your system's CUDA build.
+accelerate==1.6.0
+transformers==4.49.0
+peft==0.15.2
+huggingface_hub==0.36.2
+safetensors>=0.4.3
+modelscope>=1.20,<2
+einops
+numpy==1.26.4
+scipy==1.10.1
+Pillow>=9.1
+imageio[ffmpeg]
+decord==0.6.0
+opencv-python-headless==4.11.0.86
+sentencepiece
+protobuf<6
+ftfy
+regex
+typing_extensions
+pandas>=2,<3
+tqdm
+pynvml
+wandb

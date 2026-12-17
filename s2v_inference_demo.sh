@@ -1,10 +1,8 @@
-export OUTPUT_PATH="./test_output" 
-export REF_IMG_PATH="./samples/pig.png" 
-export CHECKPOINT_PATH="../ckpts_best_ours/checkpoint-4000" 
-export CUDA_VISIBLE_DEVICES=0
-
-python src/inference.py \
-  --ref_img_path $REF_IMG_PATH \
-  --output_dir $OUTPUT_PATH \
-  --checkpoint_path $CHECKPOINT_PATH \
-  --prompt "<cls> A pig eagerly chases a butterfly in a meadow."
+#!/usr/bin/env bash
+# Original v1 pipeline. For the current models use s2v.py.
+set -euo pipefail
+exec python "$(dirname "$0")/src/inference.py" \
+  --ref_img_path "${1:?Pass a 720x480 reference image}" \
+  --checkpoint_path "${2:?Pass an extracted v1 checkpoint directory}" \
+  --prompt "<cls> ${3:?Pass a text prompt}" \
+  --output_dir "${4:-./test_output}"

@@ -82,3 +82,16 @@ benchmark_dataset/
 test_output/
 
 video_edit.py
+# Public release working files
+!tests/
+!tests/*.py
+.env
+.env.*
+*.pem
+*.key
+/outputs/
+/models/
+/backends/*/models/
+/backends/*/outputs/
+*.egg-info/
+*.py[cod]

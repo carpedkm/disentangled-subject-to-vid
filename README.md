@@ -1,106 +1,125 @@
-# Learning Zero-Shot Subject-Driven Video Generation Using 1\% Compute (ECCV 2026)
+# Learning Zero-Shot Subject-Driven Video Generation Using 1% Compute
 
-<p align="center">
-  <a href="https://arxiv.org/abs/2504.17816"><img src="https://img.shields.io/badge/ArXiv-Disentangled_S2V-red"></a>
-  <a href="https://carpedkm.github.io/projects/disentangled_sub/"><img src="https://img.shields.io/badge/Project%20Page-Disentangled_S2V-blue"></a> 
-</p>
+**ECCV 2026** · [Paper](https://arxiv.org/abs/2504.17816) · [Project page](https://carpedkm.github.io/projects/disentangled_sub/) · [Video gallery](https://carpedkm.github.io/projects/disentangled_sub/gallery.html) · [Hugging Face weights](https://huggingface.co/carpedkm/disentangled-subject-to-vid)
 
+Daneul Kim, Jingxu Zhang, Wonjoon Jin, Sunghyun Cho, Qi Dai, Jaesik Park, Chong Luo
 
-This repository provides the code for the paper "Learning Zero-Shot Subject-Driven Video Generation Using 1\% Compute". The method enables the generation of high-quality videos based on a subject image and a text prompt, without requiring large annotated video datasets. By leveraging an image customization dataset and a small set of unannotated videos, this approach achieves robust subject consistency and temporal coherence in a zero-shot setting.
+Give the model a subject image and describe a new scene. The model learns identity from paired images and motion from a separate set of videos. At inference time, one reference image is enough to introduce a new subject.
 
-**Note:** This repository currently only includes the inference code for version 1 release.
-Release for version 3 (Including CogVideoX and Wan) Inference checkpoint and Fine-tuning code is not provided at this time but is planned for a future release.
+[![Examples of subject-driven video generation](assets/s2v_teaser.gif)](https://carpedkm.github.io/projects/disentangled_sub/)
 
-## 🔥 Latest News
-- Jun 18, 2026 Our paper has been accepted to ECCV 2026! Details will be released doon!
-- May 06, 2026 Updated Version (v3) Released to [arXiv](https://arxiv.org/abs/2504.17816v3)!
-- Jan 10, 2026 Updated Version (v2) Released to [arXiv](https://arxiv.org/abs/2504.17816v2)!
-- Apr 28, 2025 Initial Version (v1) Released to [arXiv](https://arxiv.org/abs/2504.17816v1)!
-- Apr 27, 2025 Inference Code Release!
+## Choose a model
 
-## TODOs
+Both backbones support inference and joint LoRA training through [`s2v.py`](s2v.py). Each checkpoint contains the adapter only. Use its matching backbone and the conditioning code in this repository.
 
-- [x] Release inference code.
-- [x] Release v2 arXiv release
-- [x] Release v3 arXiv Release
-- [ ] Release v3 inference code with Wan and CogVideoX
-- [ ] Release fine-tuning code.
-- [ ] Add more features and improvements.
+| `--model` | Base model | Public adapter | Output | Guidance |
+| --- | --- | --- | --- | --- |
+| `cogvideox` | [CogVideoX-5B](https://huggingface.co/THUDM/CogVideoX-5b) | [Step 4000, rank 128](https://huggingface.co/carpedkm/disentangled-subject-to-vid/blob/main/cogvideox/checkpoint-4000/pytorch_lora_weights_transformer.safetensors) | 720 × 480, 49 frames at 8 fps | CFG 6.0 |
+| `wan22` | [Wan2.2-TI2V-5B](https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B) | [Step 5200, rank 32](https://huggingface.co/carpedkm/disentangled-subject-to-vid/blob/main/wan22/step-5200.safetensors) | 1280 × 704, 81 frames at 16 fps | Image 2.5, text 5.0 |
 
-## Quick Start
+## Install
 
-To set up the environment and install dependencies, 
-first start with:
+Use Linux x86-64, Python 3.11, and an NVIDIA GPU with BF16 support. Start in a fresh environment.
 
-   ```bash
-   conda create -n disentangled_s2v python=3.12
-   conda activate disentangled_s2v
-   ```
-
-You can install all the required packages by:
-   ```bash
-   bash installer.sh
-   ```
-
-Or follow these steps:
-
-1. **Install PyTorch:**
-   ```bash
-   pip install torch==2.4.1+cu121 -f https://download.pytorch.org/whl/torch_stable.html
-   ```
-
-2. **Install diffusers in editable mode:**
-   ```
-   cd diffusers
-   pip install -e .
-   cd ..
-   ```
-
-3. **Install other dependencies:**
-   ```bash
-   pip install sentencepiece huggingface peft transformers accelerate
-   pip install opencv-python imageio ffmpeg imageio-ffmpeg
-   ```
-
-## Get Checkpoint 
-- **Download the pre-trained model checkpoint:**
-   Download the checkpoint from [Google Drive Link](https://drive.google.com/file/d/190lmjS_tPmutSruDmgGthyg_N5wRF3Nl/view?usp=sharing) and extract it to a directory, e.g., `./disentangled_s2v_ckpt`.
-   
-   Place the ckpt file as follows:
-   ```bash
-   # Directory structure of the checkpoint folder:
-   ./disentangled_s2v_ckpt
-   ├── optimizer.bin
-   ├── pytorch_lora_weights_transformer.safetensors
-   ├── random_states_0.pkl
-   └── scheduler.bin
-   ```
-
-## Usage
-- **Run the inference script:**
-   ```bash
-   python src/inference.py \
-     --reference_image_path <REFERENCE IMAGE PATH>
-     --output_dir "./test_output.mp4" \
-     --checkpoint_path <CHECKPOINT_PATH> \
-     --prompt <PROMPT>
-   ```
-
-Alternatively, you can use the provided shell script for quick demo:
 ```bash
-bash s2v_inference_demo.sh
+git clone https://github.com/carpedkm/disentangled-subject-to-vid.git
+cd disentangled-subject-to-vid
+python3.11 -m venv .venv
+source .venv/bin/activate
+bash installer.sh
+```
+
+The installer selects PyTorch 2.7.1 with CUDA 12.6 and installs the local [Diffusers fork](diffusers/). If you already have a compatible PyTorch and torchvision pair, run `INSTALL_TORCH=0 bash installer.sh`. Keep the local fork active for CogVideoX.
+
+## Generate a video
+
+Put a reference photo at `subject.png`. Choose one command and describe the subject, action, and scene in plain text. The pipeline adds its own subject token.
+
+```bash
+python s2v.py infer --model cogvideox \
+  --image subject.png --prompt "A toy car driving along the coast" \
+  --output outputs/cog.mp4
+
+python s2v.py infer --model wan22 \
+  --image subject.png --prompt "A toy car driving along the coast" \
+  --output outputs/wan.mp4
+```
+
+- Both presets use seed 42 and 50 sampling steps. Override them with `--seed` and `--steps`. Select a GPU with `CUDA_VISIBLE_DEVICES`. Existing videos are protected unless you pass `--overwrite`.
+- The launcher fetches the selected adapter from a pinned Hugging Face revision into `checkpoints/` and verifies its [SHA-256 digest](https://huggingface.co/carpedkm/disentangled-subject-to-vid/blob/main/SHA256SUMS). To fetch it separately, run `python s2v.py download --model wan22` or substitute `cogvideox`. Use `--checkpoint /path/to/adapter.safetensors` for your own weights.
+- CogVideoX loads its backbone and `openai/clip-vit-base-patch16` from Hugging Face. Its `--base` accepts a model ID or local backbone directory.
+- Wan loads the DiT and VAE from `Wan-AI/Wan2.2-TI2V-5B` and the UMT5 encoder and tokenizer from `Wan-AI/Wan2.1-T2V-1.3B` via ModelScope into `models/`. For cached inference pass `--base /path/to/models` pointing to the directory containing `Wan-AI/`.
+
+For a batch of OpenS2V single-domain examples, first download the Wan adapter and populate its model cache. Then set `OPENS2V_ROOT` to the directory containing `Single-Domain_Eval.json` and `Images/` and run `bash backends/wan22/scripts/run_opens2v.sh`. This generates videos for evaluation. The benchmark data and scoring models are separate.
+
+## Train a LoRA
+
+Prepare paired images showing the same subject in two contexts. Use a separate collection of captioned videos. The training data is not bundled. Both recipes decode files on the fly and use the following layout.
+
+```text
+data/
+├── images/
+│   ├── left_images_1280/left_1.png
+│   └── right_images_1280/right_1.png
+├── pairs.json
+├── videos/clip01.mp4
+└── videos.json
+```
+
+In `pairs.json`, use the numeric filename ID as the key. `description_0` describes the left image and `description_1` the right.
+
+```json
+{"1": {"description_0": "A red toy car on a shelf.", "description_1": "The red toy car on a road."}}
+```
+
+In `videos.json`, use the filename stem for the key so both loaders can locate the clip.
+
+```json
+{"clip01": {"filename": "clip01.mp4", "text": "A sailboat turns toward the harbor."}}
+```
+
+The example shows one record of each type. Supply more examples than the respective batch sizes. Choose a model and a new output directory for each run.
+
+```bash
+MODEL=cogvideox  # or wan22
+python s2v.py train --model "$MODEL" \
+  --image-root data/images --image-metadata data/pairs.json \
+  --video-root data/videos --video-metadata data/videos.json \
+  --output "outputs/train-$MODEL"
+```
+
+| Recipe | Image / video batch | Video batch probability | Learning rate | Adapter checkpoints |
+| --- | --- | --- | --- | --- |
+| [CogVideoX](backends/cogvideox/train.sh) | 32 / 4 | 0.2 | 5e-5 | Every 50 steps, `checkpoint-*/pytorch_lora_weights_transformer.safetensors` |
+| [Wan2.2](backends/wan22/scripts/train_wan22.sh) | 56 / 4 | 0.2 | 1e-4 | Every 100 steps, `step-*.safetensors` |
+
+The launchers use Accelerate with four GPUs by default. For a single GPU, set `export S2V_ACCELERATE_CONFIG="$PWD/backends/single_gpu.yaml"` in the repository root and reduce both batch sizes. For other configurations, adjust `num_processes` and `distributed_type` in the [CogVideoX](backends/cogvideox/accelerate_config.yaml) or [Wan](backends/wan22/accelerate_config.yaml) configuration for your hardware. Use a fresh Wan output directory to avoid automatically loading the latest step. W&B defaults to offline mode.
+
+Pass trainer options after `--`, for example `-- --train_batch_size 4 --video_batch_size 1` for CogVideoX or `-- --batch_size 4 --video_batch_size 1` for Wan. Wan can also use `--video-embeddings DIR` before the separator. Each `DIR/clip01.pt` should contain a `prompt_emb` tensor of shape `(1, 512, 4096)`. Without this option it encodes the captions during training.
+
+## Checks and earlier releases
+
+We tested both public adapters on A100 GPUs with two sampling steps and checked the decoded frame counts, resolution, and frame rate. Short, single-GPU training runs on synthetic data also produced adapters matching all 676 CogVideoX and 600 Wan tensor names and shapes. These checks exercise the code paths. They do not measure video quality or reproduce the full training runs.
+
+Append `--dry-run` to a launcher command to inspect it without downloading weights or using a GPU. After installation, run `python -m unittest discover -s tests -v` for offline launcher, dataset, and small-model forward and backward tests.
+
+The [v1 inference code](src/inference.py) uses the [original checkpoint](https://drive.google.com/file/d/190lmjS_tPmutSruDmgGthyg_N5wRF3Nl/view?usp=sharing). Extract it and supply a 720 × 480 reference image.
+
+```bash
+bash s2v_inference_demo.sh subject.png ./disentangled_s2v_ckpt "A toy car driving along the coast" ./outputs/v1
 ```
 
 ## Acknowledgements
-We built our work based on [CogVideoX](https://github.com/THUDM/CogVideo), with dataset from [OminiControl](https://github.com/Yuanshi9815/OminiControl) and [Pexels](https://huggingface.co/datasets/jovianzm/Pexels-400k).
 
+This project builds on [CogVideoX](https://github.com/THUDM/CogVideo), [Wan2.2](https://github.com/Wan-Video/Wan2.2), [Diffusers](https://github.com/huggingface/diffusers), and [DiffSynth-Studio](https://github.com/modelscope/DiffSynth-Studio). Our data sources include [OminiControl](https://github.com/Yuanshi9815/OminiControl) and [Pexels](https://huggingface.co/datasets/jovianzm/Pexels-400k). Please follow the terms of the base models and datasets you use.
 
+## Citation
 
-## BibTeX
-<pre><code>@article{kim2025subject,
+```bibtex
+@inproceedings{kim2026learning,
   author    = {Kim, Daneul and Zhang, Jingxu and Jin, Wonjoon and Cho, Sunghyun and Dai, Qi and Park, Jaesik and Luo, Chong},
-  title     = {Subject-driven Video Generation via Disentangled Identity and Motion},
-  journal   = {arXiv},
-  year      = {2025},
+  title     = {Learning Zero-Shot Subject-Driven Video Generation Using 1\% Compute},
+  booktitle = {Proceedings of the European Conference on Computer Vision (ECCV)},
+  year      = {2026}
 }
-</code></pre>
+```
