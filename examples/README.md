@@ -9,6 +9,5 @@ Run these examples from the repository root with `python s2v.py demo NAME`. The 
 | `headphones` | `streamer.jpg` | OpenS2V-Eval v1.1, Single-Domain, `singleface_7` |
 | `pig-meadow` | `stmv_pig.png` | Project showcase, butterfly |
 | `dog-beach` | `dr_dog.png` | Project showcase, beach |
-| `car-snow` | `chosen_bluecar.png` | Project showcase, mountain pass |
 
-The headphones clip comes from the original Wan2.2 evaluation. We generated the other five clips with the released adapters. Click any preview to view the animation on its own.
+The headphones clip comes from the original Wan2.2 evaluation. We generated the other four clips with the released adapters. Click any preview to view the animation on its own.

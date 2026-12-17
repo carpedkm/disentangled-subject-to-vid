@@ -114,7 +114,7 @@ def main():
             layernorm_fix=True,
         ).frames[0]
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    export_to_video(video, str(args.output), fps=8)
+    export_to_video(video, str(args.output), fps=16)
 
 
 if __name__ == "__main__":

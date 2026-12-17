@@ -28,11 +28,5 @@
     "image": "inputs/dr_dog.png",
     "prompt": "A dog races through the waves on the beach, splashing water with every excited step.",
     "seed": 42
-  },
-  "car-snow": {
-    "model": "wan22",
-    "image": "inputs/chosen_bluecar.png",
-    "prompt": "A blue car skids through a snowy mountain pass, kicking up powder as it drifts around icy turns.",
-    "seed": 2029
   }
 }
