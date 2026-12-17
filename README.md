@@ -37,12 +37,14 @@ See [all prompts and seeds](examples/examples.json).
 
 ## Generate a video
 
-Use your own image and describe the scene you want.
+Run the Hawaiian shirt demo with Wan2.2. To try your own subject, change `--image` and `--prompt`.
 
 ```bash
 python s2v.py infer --model wan22 \
-  --image subject.png --prompt "A toy car driving along the coast" \
-  --output outputs/coast.mp4
+  --image examples/inputs/dr_shirts.png \
+  --prompt "A street musician, wearing a Hawaiian shirt, strums a ukulele on a busy boardwalk, filling the air with cheerful island tunes." \
+  --seed 42 \
+  --output outputs/hawaiian-shirt.mp4
 ```
 
 ## Choose a model
